@@ -468,3 +468,4 @@
 - MiroFish-Ko의 OASIS(여러 AI 에이전트가 게시판에서 글쓰기·답글·추천을 하는 소셜 시뮬레이터)를 NVIDIA NIM의 `z-ai/glm-5.3-flash`로 돌렸습니다.
 - 가상 주민 45명은 국적, 언어, 체류자격, 지역, 직업, 한국 생활 연차, 한국어 수준, 관심 주제를 정한 페르소나입니다. 이들이 2시간 단위 84회(7일) 동안, 그 시각에 깨어 있는 몇 명씩 자기 언어로 글을 쓰고 답하고 도움돼요를 눌렀습니다.
 - 끝난 뒤 AI가 글마다 게시판·말머리를 붙이고, 기록을 최근 7일에 퍼뜨려 `db/community.sql`로 내보냈습니다. 계정은 모두 `sim-NN@example.com` 가상 계정입니다. 서비스 안의 AI 기능과는 별개로, 데모 데이터를 만들 때 한 번만 썼습니다(`scripts/community/`).
+- 가상 글 30개에는 사진 36장을 붙였습니다. 글마다 장면을 적어 두고(`scripts/community/photos.json`) NVIDIA NIM의 FLUX.1-schnell로 만든 AI 생성 사진이며, 실제 사람이나 장소를 찍은 것이 아닙니다. `db/community-images.sql`이 `@example.com` 가상 계정의 글에만 넣습니다.

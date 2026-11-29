@@ -168,7 +168,8 @@ flowchart LR
 ├── db/
 │   ├── migrations/          스키마 (번호 순서로 한 번씩 적용)
 │   ├── seed.sql             가상 시드 데이터
-│   └── community.sql        가상 이웃 45명의 7일 활동
+│   ├── community.sql        가상 이웃 45명의 7일 활동
+│   └── community-images.sql 가상 글에 붙는 AI 생성 사진
 ├── scripts/                 DB 적용, 문구·금칙어·AI·아바타 검사, 데이터 이전
 ├── e2e/                     전체 흐름 테스트
 ├── infra/                   Vercel 밖 리눅스 VM 배포용 systemd 유닛과 배포 스크립트

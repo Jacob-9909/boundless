@@ -9,6 +9,8 @@ Steps (run in order, from the repo root, with MiroFish's Python environment):
   build     personas.json -> .sim/reddit_profiles.json + .sim/simulation_config.json (MiroFish's input format)
   run       MiroFish's run_reddit_simulation.py over 7 simulated days, recording which round each row came from
   export    .sim/reddit_simulation.db -> LLM labels each post (board, 말머리, title, language) -> db/community.sql
+  images    scripts/community/photos.json (post -> photo prompts) -> NIM FLUX -> db/community-images.sql
+            (needs only NIM_KEY and Pillow, not MiroFish)
 
 Setup:
   git clone https://github.com/ByeongkiJeong/MiroFish-Ko.git && (cd MiroFish-Ko/backend && uv sync --python 3.11)
@@ -16,7 +18,7 @@ Setup:
   $MIROFISH_DIR/backend/.venv/bin/python scripts/community/community.py personas|build|run|export
 
 LLM: NVIDIA NIM (OpenAI-compatible), z-ai/glm-5.3-flash: it returns tool calls, which OASIS agents act through.
-Load the result locally with: DATABASE_URL=<local db> node scripts/db.mjs db/community.sql (after db/seed.sql).
+Load the result locally with: DATABASE_URL=<local db> node scripts/db.mjs db/community.sql db/community-images.sql (after db/seed.sql).
 """
 
 import asyncio
@@ -414,6 +416,59 @@ Posts: {json.dumps([{"id": p["post_id"], "text": p["content"][:1500]} for p in b
     print(f"{len(kept)} posts, {len(comment_post)} comments, {len(likes)} likes, {len(follows)} follows -> {OUT_SQL}")
 
 
+# ---------------------------------------------------------------- images
+PHOTOS = HERE / "photos.json"
+OUT_IMAGES = ROOT / "db" / "community-images.sql"
+IMAGE_URL = "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-schnell"
+STYLE = "Casual smartphone snapshot, realistic, natural light, slightly imperfect framing, South Korea. No text, no logos, no faces. "
+
+
+def images():
+    """Photos for the fictional posts. photos.json: community post id or seed post title -> prompts, first one is the thumbnail."""
+    import base64
+    import hashlib
+    import io
+    import urllib.request
+
+    from PIL import Image
+
+    cache = SIM / "images"
+    cache.mkdir(parents=True, exist_ok=True)
+    demo = "u.email LIKE '%@example.com'"  # never touches a real member's post
+    photos = {(f"p.id = {int(key)}" if key.isdigit() else f"p.title = {q(key)}"): (key, prompts) for key, prompts in json.loads(PHOTOS.read_text()).items()}
+    lines = [
+        "-- AI-generated photos (NVIDIA NIM, FLUX.1-schnell) for the FICTIONAL posts of db/seed.sql and db/community.sql.",
+        "-- Made by scripts/community/community.py images. Run after those two files; safe to re-run.",
+        # Only the posts listed here lose their old photos: a visitor's own post under a sample account keeps its photos.
+        f"DELETE FROM boundless.post_images i USING boundless.posts p, boundless.users u WHERE p.id = i.post_id AND u.id = p.user_id AND {demo} AND ({' OR '.join(photos)});",
+        "",
+    ]
+    n = 0
+    for where, (key, prompts) in photos.items():
+        for prompt in prompts:
+            # Resumable: a prompt that did not change keeps the picture it already has.
+            raw = cache / f"{hashlib.sha1(prompt.encode()).hexdigest()[:12]}.jpg"
+            if not raw.exists():
+                req = urllib.request.Request(
+                    IMAGE_URL, json.dumps({"prompt": STYLE + prompt, "width": 1024, "height": 768}).encode(),
+                    {"Authorization": f"Bearer {os.environ['NIM_KEY']}", "Content-Type": "application/json", "Accept": "application/json"},
+                )
+                art = json.load(urllib.request.urlopen(req, timeout=180))["artifacts"][0]
+                if art.get("finishReason") != "SUCCESS":  # the safety filter answers with a black picture; same prompt, same result
+                    raise RuntimeError(f"{art.get('finishReason')}: reword the prompt for {key}: {prompt}")
+                raw.write_bytes(base64.b64decode(art["base64"]))
+            small = io.BytesIO()
+            Image.open(raw).resize((800, 600)).save(small, "WEBP", quality=70)  # ~50 KB each keeps the SQL file small
+            lines.append(
+                f"INSERT INTO boundless.post_images (post_id, mime, data) SELECT p.id, 'image/webp', decode('{base64.b64encode(small.getvalue()).decode()}', 'base64') "
+                f"FROM boundless.posts p JOIN boundless.users u ON u.id = p.user_id WHERE {demo} AND {where};"
+            )
+            n += 1
+            print(f"{n:02d} {key[:40]}", flush=True)
+    OUT_IMAGES.write_text("\n".join(lines) + "\n")
+    print(f"{n} photos -> {OUT_IMAGES} ({OUT_IMAGES.stat().st_size // 1024} KB)")
+
+
 if __name__ == "__main__":
     step = sys.argv[1] if len(sys.argv) > 1 else ""
     if step == "personas":
@@ -424,5 +479,7 @@ if __name__ == "__main__":
         run(int(sys.argv[2]) if len(sys.argv) > 2 else None)
     elif step == "export":
         export()
+    elif step == "images":
+        images()
     else:
         print(__doc__)
