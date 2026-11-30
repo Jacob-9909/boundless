@@ -12,20 +12,20 @@
     "e2e": "node e2e/flow.mjs"
   },
   "dependencies": {
-    "@astryxdesign/core": "^0.7.16",
-    "@astryxdesign/theme-neutral": "^0.7.16",
+    "@astryxdesign/core": "^0.7.17",
+    "@astryxdesign/theme-neutral": "^0.7.17",
     "@dicebear/core": "10.7.0",
     "@dicebear/styles": "10.6.0",
     "@stylexjs/stylex": "^0.19.2",
     "@vercel/blob": "2.9.0",
     "next": "16.4.6",
-    "nodemailer": "^10.6.0",
+    "nodemailer": "^10.6.1",
     "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "^0.7.16",
+    "@astryxdesign/cli": "^0.7.17",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.2",
